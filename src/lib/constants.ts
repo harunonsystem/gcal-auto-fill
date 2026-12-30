@@ -17,6 +17,7 @@ export const CSS_CLASSES = {
   TOAST_MESSAGE: 'gcal-auto-fill-toast__message',
   TOAST_ACTIONS: 'gcal-auto-fill-toast__actions',
   TOAST_BUTTON: 'gcal-auto-fill-toast__button',
+  TOAST_BUTTON_PRIMARY: 'gcal-auto-fill-toast__button--primary',
 } as const
 
 export const CONFIG = getConfig()

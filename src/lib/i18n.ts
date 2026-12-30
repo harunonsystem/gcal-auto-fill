@@ -9,6 +9,8 @@ const messages = {
     notFoundError:
       'No date/time or meeting URL found.\n\nExample: "December 23, 6:00 PM - 7:00 PM"',
     dateSeparator: ' - ',
+    confirmButton: 'Confirm',
+    cancelButton: 'Cancel',
   },
   ja: {
     buttonLabel: '✨ 自動入力',
@@ -19,6 +21,8 @@ const messages = {
     notFoundError:
       '日時または会議URLが見つかりませんでした。\n\n例: "12月23日 18:00〜19:00" のような形式で入力してください。',
     dateSeparator: ' 〜 ',
+    confirmButton: '適用',
+    cancelButton: 'キャンセル',
   },
 } as const
 

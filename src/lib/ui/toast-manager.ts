@@ -1,8 +1,10 @@
 import type { ToastOptions } from '../types'
-import { CONFIG } from '../constants'
+import { CONFIG, CSS_CLASSES } from '../constants'
 import { ErrorHandler } from '../error-handler'
+import { t } from '../i18n'
 
-type ToastType = 'success' | 'error' | 'warning' | 'info'
+const REMOVE_ANIMATION_MS = 300
+const QUEUE_DELAY_MS = 300
 
 export class ToastManager {
   private queue: Array<{ options: ToastOptions; resolve: () => void }> = []
@@ -13,17 +15,8 @@ export class ToastManager {
     if (this.container) return
 
     this.container = document.createElement('div')
-    this.container.id = 'gcal-auto-fill-toast-container'
-    this.container.style.cssText = `
-      position: fixed;
-      bottom: 20px;
-      right: 20px;
-      z-index: 2147483647;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      pointer-events: none;
-    `
+    this.container.id = CSS_CLASSES.TOAST_CONTAINER
+    this.container.className = CSS_CLASSES.TOAST_CONTAINER
     document.body.appendChild(this.container)
   }
 
@@ -35,7 +28,7 @@ export class ToastManager {
       }
 
       this.queue.push({ options, resolve })
-      this.processQueue()
+      void this.processQueue()
     })
   }
 
@@ -43,10 +36,18 @@ export class ToastManager {
     if (this.activeToast || this.queue.length === 0) return
 
     const { options, resolve } = this.queue.shift()!
-    this.activeToast = this.createToast(options)
+    let finishAction: (() => void) | null = null
+    const actionPromise =
+      options.onConfirm || options.onCancel
+        ? new Promise<void>((res) => {
+            finishAction = res
+          })
+        : null
+
+    this.activeToast = this.createToast(options, () => finishAction?.())
 
     try {
-      await this.displayToast(this.activeToast, options)
+      await this.displayToast(this.activeToast, options, actionPromise)
     } catch (error) {
       ErrorHandler.handleUnknown(error)
     }
@@ -54,71 +55,44 @@ export class ToastManager {
     this.activeToast = null
     resolve()
 
-    setTimeout(() => this.processQueue(), 300)
+    setTimeout(() => void this.processQueue(), QUEUE_DELAY_MS)
   }
 
-  private createToast(options: ToastOptions): HTMLElement {
+  private createToast(options: ToastOptions, onDismiss: () => void): HTMLElement {
     const toast = document.createElement('div')
-    toast.style.cssText = `
-      background: #ffffff;
-      border-radius: 8px;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-      padding: 16px;
-      min-width: 300px;
-      max-width: 400px;
-      pointer-events: auto;
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      font-size: 14px;
-      line-height: 1.5;
-      border-left: 4px solid ${this.getBorderColor(options.type)};
-      opacity: 0;
-      transform: translateX(100%);
-      transition: opacity 0.3s ease, transform 0.3s ease;
-    `
+    toast.className = `${CSS_CLASSES.TOAST} ${CSS_CLASSES.TOAST}-${options.type}`
 
     const message = document.createElement('div')
-    message.style.cssText = 'margin-bottom: 12px; white-space: pre-wrap;'
+    message.className = CSS_CLASSES.TOAST_MESSAGE
     message.textContent = options.message
     toast.appendChild(message)
 
     if (options.onConfirm || options.onCancel) {
       const actions = document.createElement('div')
-      actions.style.cssText = 'display: flex; gap: 8px; justify-content: flex-end;'
+      actions.className = CSS_CLASSES.TOAST_ACTIONS
+      let handled = false
 
-      if (options.onCancel) {
-        const cancelBtn = document.createElement('button')
-        cancelBtn.textContent = 'Cancel'
-        cancelBtn.style.cssText = `
-          padding: 6px 12px;
-          border: 1px solid #ddd;
-          border-radius: 4px;
-          background: white;
-          cursor: pointer;
-          font-size: 13px;
-        `
-        cancelBtn.onclick = () => {
-          options.onCancel?.()
-          this.removeToast(toast)
-        }
-        actions.appendChild(cancelBtn)
+      const dismiss = (callback?: () => void) => {
+        if (handled) return
+        handled = true
+        callback?.()
+        this.removeToast(toast)
+        onDismiss()
       }
+
+      const cancelBtn = document.createElement('button')
+      cancelBtn.type = 'button'
+      cancelBtn.className = CSS_CLASSES.TOAST_BUTTON
+      cancelBtn.textContent = t('cancelButton')
+      cancelBtn.onclick = () => dismiss(options.onCancel)
+      actions.appendChild(cancelBtn)
 
       if (options.onConfirm) {
         const confirmBtn = document.createElement('button')
-        confirmBtn.textContent = 'Confirm'
-        confirmBtn.style.cssText = `
-          padding: 6px 12px;
-          border: none;
-          border-radius: 4px;
-          background: #1a73e8;
-          color: white;
-          cursor: pointer;
-          font-size: 13px;
-        `
-        confirmBtn.onclick = () => {
-          options.onConfirm?.()
-          this.removeToast(toast)
-        }
+        confirmBtn.type = 'button'
+        confirmBtn.className = `${CSS_CLASSES.TOAST_BUTTON} ${CSS_CLASSES.TOAST_BUTTON_PRIMARY}`
+        confirmBtn.textContent = t('confirmButton')
+        confirmBtn.onclick = () => dismiss(options.onConfirm)
         actions.appendChild(confirmBtn)
       }
 
@@ -128,49 +102,42 @@ export class ToastManager {
     return toast
   }
 
-  private async displayToast(toast: HTMLElement, options: ToastOptions): Promise<void> {
+  private async displayToast(
+    toast: HTMLElement,
+    options: ToastOptions,
+    actionPromise: Promise<void> | null,
+  ): Promise<void> {
     this.ensureContainer()
     this.container!.appendChild(toast)
 
     requestAnimationFrame(() => {
-      toast.style.opacity = '1'
-      toast.style.transform = 'translateX(0)'
+      toast.classList.add(CSS_CLASSES.TOAST_VISIBLE)
     })
 
-    if (!options.onConfirm && !options.onCancel) {
-      await new Promise((resolve) =>
-        setTimeout(resolve, options.duration || CONFIG.ui.toastDuration),
-      )
-      this.removeToast(toast)
+    if (actionPromise) {
+      await actionPromise
+      return
     }
+
+    await new Promise((resolve) => setTimeout(resolve, options.duration || CONFIG.ui.toastDuration))
+    this.removeToast(toast)
   }
 
   private removeToast(toast: HTMLElement): void {
-    toast.style.opacity = '0'
-    toast.style.transform = 'translateX(100%)'
+    toast.classList.remove(CSS_CLASSES.TOAST_VISIBLE)
 
     setTimeout(() => {
       if (toast.parentNode) {
         toast.parentNode.removeChild(toast)
       }
-    }, 300)
-  }
-
-  private getBorderColor(type: ToastType): string {
-    const colors = {
-      success: '#34a853',
-      error: '#ea4335',
-      warning: '#fbbc04',
-      info: '#4285f4',
-    }
-    return colors[type] || colors.info
+    }, REMOVE_ANIMATION_MS)
   }
 
   destroy(): void {
-    if (this.container) {
-      document.body.removeChild(this.container)
-      this.container = null
+    if (this.container?.parentNode) {
+      this.container.parentNode.removeChild(this.container)
     }
+    this.container = null
     this.queue = []
     this.activeToast = null
   }

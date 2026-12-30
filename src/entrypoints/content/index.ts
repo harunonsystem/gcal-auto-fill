@@ -1,14 +1,14 @@
 import { defineContentScript } from '#imports'
 import { t } from '@/lib/i18n'
 import { fillCalendarFields } from '@/lib/gcal'
+import { showToast } from '@/lib/toast'
+import { getConfig } from '@/lib/config'
 import { SELECTORS, ELEMENT_IDS, CSS_CLASSES } from '@/lib/constants'
 import './style.css'
 
 export default defineContentScript({
   matches: ['https://calendar.google.com/*'],
   main() {
-    console.log('[GCal Auto Fill] Content script loaded')
-
     const observer = new MutationObserver(() => {
       const descriptionArea = document.querySelector(SELECTORS.DESCRIPTION_AREA)
 
@@ -18,7 +18,7 @@ export default defineContentScript({
 
         const btn = document.createElement('button')
         btn.id = ELEMENT_IDS.AUTO_FILL_BUTTON
-        btn.innerHTML = t('buttonLabel')
+        btn.textContent = t('buttonLabel')
         btn.type = 'button'
 
         container.appendChild(btn)
@@ -28,9 +28,13 @@ export default defineContentScript({
         }
 
         btn.onclick = () => {
-          const text = (descriptionArea as HTMLElement).innerText
+          const text = (descriptionArea as HTMLElement).innerText.trim()
           if (!text) {
-            console.log(t('noTextError'))
+            showToast({
+              message: t('noTextError'),
+              type: 'info',
+              duration: getConfig().ui.toastDuration,
+            })
             return
           }
           fillCalendarFields(text)
