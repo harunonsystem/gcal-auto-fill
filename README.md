@@ -69,6 +69,10 @@ bun run test     # Unit tests
 - [Vitest](https://vitest.dev/) - Testing
 - [Bun](https://bun.sh/) - Package manager
 
+## Privacy
+
+This extension runs 100% locally in your browser and collects zero data. See [PRIVACY.md](PRIVACY.md).
+
 ## License
 
 [MIT](LICENSE)

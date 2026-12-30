@@ -69,6 +69,10 @@ bun run test     # ユニットテスト
 - [Vitest](https://vitest.dev/) - テスト
 - [Bun](https://bun.sh/) - パッケージマネージャー
 
+## プライバシー
+
+本拡張機能はブラウザ内のみで動作し、データを一切収集・送信しません。詳細は [PRIVACY.md](PRIVACY.md) を参照してください。
+
 ## ライセンス
 
 [MIT](LICENSE)

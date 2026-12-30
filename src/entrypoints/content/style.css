@@ -153,17 +153,17 @@
   background: var(--gcal-toast-link-hover);
 }
 
-.gcal-auto-fill-toast__button:first-child {
+.gcal-auto-fill-toast__button--primary {
   color: #fff;
   background: var(--gcal-btn-bg);
 }
 
 @media (prefers-color-scheme: dark) {
-  .gcal-auto-fill-toast__button:first-child {
+  .gcal-auto-fill-toast__button--primary {
     color: #202124;
   }
 }
 
-.gcal-auto-fill-toast__button:first-child:hover {
+.gcal-auto-fill-toast__button--primary:hover {
   background: var(--gcal-btn-hover);
 }

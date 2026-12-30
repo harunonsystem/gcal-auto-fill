@@ -102,7 +102,6 @@ export function fillCalendarFields(text: string): void {
 
     showConfirmToast(confirmMessage, () => {
       const newUrl = `${currentUrl.origin}${currentUrl.pathname}?${urlParams.toString()}`
-      console.log('[GCal Auto Fill] Redirecting to:', newUrl)
       window.location.href = newUrl
     })
   } catch (error) {
